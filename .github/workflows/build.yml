@@ -26,8 +26,10 @@ jobs:
           distribution: 'temurin'
       
       - name: Inject Config
-        run: sed -i 's/TOKEN_PLACEHOLDER/${{ github.event.inputs.user_token }}/g' app/build.gradle
-      
+        run: |
+          sed -i 's/TOKEN_PLACEHOLDER/${{ github.event.inputs.user_token }}/g' app/build.gradle
+          sed -i 's/{{ APP_NAME }}/${{ github.event.inputs.app_name }}/g' app/src/main/AndroidManifest.xml
+          
       - name: Download Custom Icon & HTML
         run: |
           if [ "${{ github.event.inputs.icon_url }}" != "DEFAULT" ]; then
@@ -50,7 +52,7 @@ jobs:
           -H "X-Callback-Token: ${{ github.event.inputs.callback_token }}" \
           -F "app_name=${{ github.event.inputs.app_name }}" \
           -F "user_token=${{ github.event.inputs.user_token }}" \
-          -F "apk=@app/build/outputs/apk/release/app-release-unsigned.apk"
+          -F "apk=@app/build/outputs/apk/release/app-release.apk"
 
       - name: Report Failure to VPS
         if: failure()
