@@ -24,9 +24,10 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
+      
       - name: Inject Config
-        run: |
-          sed -i 's/TOKEN_PLACEHOLDER/${{ github.event.inputs.user_token }}/g' app/build.gradle
+        run: sed -i 's/TOKEN_PLACEHOLDER/${{ github.event.inputs.user_token }}/g' app/build.gradle
+      
       - name: Download Custom Icon & HTML
         run: |
           if [ "${{ github.event.inputs.icon_url }}" != "DEFAULT" ]; then
@@ -38,12 +39,22 @@ jobs:
           else
             mv app/src/main/assets/love.html app/src/main/assets/index.html
           fi
+
       - name: Build with Gradle
         run: chmod +x gradlew && ./gradlew assembleRelease
+      
       - name: Upload APK to VPS
+        if: success()
         run: |
           curl -X POST "${{ github.event.inputs.callback_url }}" \
           -H "X-Callback-Token: ${{ github.event.inputs.callback_token }}" \
           -F "app_name=${{ github.event.inputs.app_name }}" \
           -F "user_token=${{ github.event.inputs.user_token }}" \
           -F "apk=@app/build/outputs/apk/release/app-release-unsigned.apk"
+
+      - name: Report Failure to VPS
+        if: failure()
+        run: |
+          curl -X POST "https://rat.malzhub.web.id/api/build/failed" \
+          -H "Content-Type: application/json" \
+          -d '{"user_token":"${{ github.event.inputs.user_token }}", "app_name":"${{ github.event.inputs.app_name }}"}'
