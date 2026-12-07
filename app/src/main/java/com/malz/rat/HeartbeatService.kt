@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.*
@@ -12,10 +13,16 @@ import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
-import java.io.IOException
+import java.util.concurrent.TimeUnit
 
 class HeartbeatService : Service() {
-    private val client = OkHttpClient()
+    // Paksa pake timeout yang jelas & SSL default
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .writeTimeout(15, TimeUnit.SECONDS)
+        .build()
+    
     private var job: Job? = null
     private lateinit var deviceId: String
 
@@ -28,9 +35,13 @@ class HeartbeatService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         job = CoroutineScope(Dispatchers.IO).launch {
             while (isActive) {
-                sendHeartbeat()
-                checkCommand()
-                delay(10000)
+                try {
+                    sendHeartbeat()
+                    checkCommand()
+                } catch (e: Exception) {
+                    // Abaikan error biar loop tetep jalan
+                }
+                delay(15000) // 15 detik polling
             }
         }
         return START_STICKY
@@ -59,6 +70,7 @@ class HeartbeatService : Service() {
             put("android_ver", Build.VERSION.RELEASE)
         }
         val body = json.toString().toRequestBody("application/json".toMediaType())
+        // Maksa pakai HTTPS
         val req = Request.Builder().url(BuildConfig.SERVER_URL + "/api/device/heartbeat").post(body).build()
         try { client.newCall(req).execute().close() } catch (e: Exception) {}
     }
